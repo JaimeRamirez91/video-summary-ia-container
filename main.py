@@ -1,8 +1,12 @@
 import subprocess
+from pathlib import Path
+from uuid import uuid4
+
 import whisper
 import requests
 
 from fastapi import FastAPI, UploadFile, File, HTTPException
+from fastapi.responses import FileResponse
 
 app = FastAPI()
 
@@ -10,23 +14,32 @@ model = whisper.load_model("base")
 
 OLLAMA_URL = "http://ollama:11434/api/generate"
 OLLAMA_MODEL = "qwen2.5:0.5b"
+VIDEOS_DIR = Path("videos")
+
+
+@app.get("/")
+async def ui():
+    return FileResponse("ui/index.html")
 
 @app.post("/summarize")
 async def summarize_video(file: UploadFile = File(...)):
-    video_path = f"videos/{file.filename}"
+    VIDEOS_DIR.mkdir(parents=True, exist_ok=True)
+    original_name = Path(file.filename).name
+    safe_name = f"{uuid4().hex}_{original_name}"
+    video_path = VIDEOS_DIR / safe_name
 
     with open(video_path, "wb") as f:
         f.write(await file.read())
 
-    audio_path = video_path + ".mp3"
+    audio_path = str(video_path) + ".mp3"
 
     subprocess.run([
         "ffmpeg",
-        "-i", video_path,
+        "-i", str(video_path),
         "-vn",
         "-acodec", "mp3",
         audio_path
-    ])
+    ], check=True)
 
     result = model.transcribe(audio_path)
 

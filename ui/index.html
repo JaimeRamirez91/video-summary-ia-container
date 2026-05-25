@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Video Summarizer</title>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --surface: #ffffff;
+      --text: #1b1f2a;
+      --muted: #5c6475;
+      --accent: #0f7b6c;
+      --accent-2: #13a085;
+      --error: #b3261e;
+      --border: #dfe5ef;
+      --shadow: 0 12px 30px rgba(18, 34, 66, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "DM Sans", "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 0% 0%, rgba(19, 160, 133, 0.17), transparent 45%),
+        radial-gradient(circle at 100% 100%, rgba(15, 123, 108, 0.14), transparent 45%),
+        var(--bg);
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .wrap {
+      max-width: 980px;
+      margin: 0 auto;
+      display: grid;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      padding: 20px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.4rem, 2.8vw, 2rem);
+      letter-spacing: -0.02em;
+    }
+
+    p { margin: 0; color: var(--muted); }
+
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-top: 16px;
+    }
+
+    input[type="file"] {
+      flex: 1 1 320px;
+      background: #f9fbff;
+      border: 1px dashed #b8c5da;
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    button {
+      border: 0;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s ease, filter 0.2s ease;
+    }
+
+    button:hover { filter: brightness(1.05); transform: translateY(-1px); }
+    button:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+
+    .status {
+      min-height: 24px;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 0.95rem;
+    }
+
+    .status.error { color: var(--error); font-weight: 600; }
+
+    .grid {
+      display: grid;
+      gap: 14px;
+      grid-template-columns: 1fr;
+    }
+
+    @media (min-width: 860px) {
+      .grid { grid-template-columns: 1fr 1fr; }
+    }
+
+    h2 {
+      margin: 0 0 10px;
+      font-size: 1.05rem;
+      letter-spacing: -0.01em;
+    }
+
+    .output {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fcfdff;
+      min-height: 220px;
+      max-height: 460px;
+      overflow: auto;
+      padding: 12px;
+      white-space: pre-wrap;
+      line-height: 1.5;
+      font-size: 0.95rem;
+    }
+
+    .links {
+      margin-top: 10px;
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="card">
+      <h1>Video Summarizer</h1>
+      <p>Upload a video file, get transcript and summary from Whisper + Ollama.</p>
+
+      <div class="row">
+        <input id="videoFile" type="file" accept="video/*" />
+        <button id="summarizeBtn">Summarize Video</button>
+      </div>
+
+      <div id="status" class="status"></div>
+      <div class="links">API docs: <a href="/docs" target="_blank" rel="noreferrer">/docs</a></div>
+    </section>
+
+    <section class="grid">
+      <article class="card">
+        <h2>Transcript</h2>
+        <div id="transcript" class="output">No transcript yet.</div>
+      </article>
+
+      <article class="card">
+        <h2>Summary</h2>
+        <div id="summary" class="output">No summary yet.</div>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    const fileInput = document.getElementById('videoFile');
+    const button = document.getElementById('summarizeBtn');
+    const statusEl = document.getElementById('status');
+    const transcriptEl = document.getElementById('transcript');
+    const summaryEl = document.getElementById('summary');
+
+    function setStatus(message, isError = false) {
+      statusEl.textContent = message;
+      statusEl.classList.toggle('error', isError);
+    }
+
+    button.addEventListener('click', async () => {
+      const file = fileInput.files[0];
+      if (!file) {
+        setStatus('Select a video file first.', true);
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('file', file);
+
+      button.disabled = true;
+      transcriptEl.textContent = 'Processing...';
+      summaryEl.textContent = 'Processing...';
+      setStatus('Uploading and processing. This can take a while for long videos...');
+
+      try {
+        const res = await fetch('/summarize', {
+          method: 'POST',
+          body: formData
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.detail || 'Request failed.');
+        }
+
+        transcriptEl.textContent = data.transcript || 'No transcript returned.';
+        summaryEl.textContent = data.summary || 'No summary returned.';
+        setStatus('Completed successfully.');
+      } catch (error) {
+        transcriptEl.textContent = 'No transcript yet.';
+        summaryEl.textContent = 'No summary yet.';
+        setStatus(error.message || 'Unexpected error occurred.', true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

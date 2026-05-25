@@ -41,6 +41,10 @@ curl -X POST "http://localhost:8089/summarize" \
   -F "file=@/absolute/path/to/your/video.mp4"
 ```
 
+Or use the integrated UI:
+
+- `http://localhost:8089/`
+
 4. View logs if needed:
 
 ```bash
@@ -91,6 +95,10 @@ uvicorn main:app --host 0.0.0.0 --port 8000
 curl -X POST "http://localhost:8000/summarize" \
   -F "file=@/absolute/path/to/your/video.mp4"
 ```
+
+Or use the integrated UI:
+
+- `http://localhost:8000/`
 
 ## API
 
