@@ -1,0 +1,22 @@
+services:
+  ollama:
+    image: ollama/ollama
+    container_name: ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    restart: unless-stopped
+
+  app:
+    build: .
+    container_name: video-summary-api
+    ports:
+      - "8089:8000"
+    volumes:
+      - ./videos:/app/videos
+    depends_on:
+      - ollama
+
+volumes:
+  ollama_data:
